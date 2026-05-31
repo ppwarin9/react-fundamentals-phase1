@@ -362,3 +362,240 @@ JSONPlaceholder เป็น **Fake API** — ไม่ได้ save ข้อ�
 ---
 
 > Phase 1 เสร็จสมบูรณ์ — พร้อมไป Phase 2: localStorage persistence
+
+---
+
+---
+
+# Interview Questions — React
+
+## R1. useState และ useEffect ต่างกันยังไง?
+
+| | useState | useEffect |
+|---|---|---|
+| หน้าที่ | เก็บและอัปเดตข้อมูลของ component | จัดการ side effects |
+| trigger re-render | ✅ ทุกครั้งที่ set | ❌ ไม่ trigger |
+| ใช้เมื่อ | ข้อมูลที่เปลี่ยนได้และต้องแสดงผล | fetch API, timer, subscription |
+
+```jsx
+// useState → เก็บข้อมูล
+const [posts, setPosts] = useState([])
+
+// useEffect → ทำงานหลัง render
+useEffect(() => {
+  fetch('/posts').then(r => r.json()).then(setPosts)
+}, [])
+```
+
+**สรุป:** `useState` คือ "ตู้เก็บข้อมูล" — `useEffect` คือ "ทำงานหลังบ้านหลัง render เสร็จ"
+
+---
+
+## R2. Component Lifecycle ของ Functional Component
+
+```
+1. Mount   → component ถูกสร้างและแสดงผลครั้งแรก
+             useEffect(..., []) รันที่นี่
+
+2. Update  → state หรือ props เปลี่ยน → render ใหม่
+             useEffect(..., [dependency]) รันเมื่อ dependency เปลี่ยน
+
+3. Unmount → component ถูกลบออกจากหน้า
+             cleanup function ใน useEffect รันที่นี่
+```
+
+```jsx
+useEffect(() => {
+  // Mount: รันครั้งแรก
+  const timer = setInterval(() => {}, 1000)
+
+  return () => {
+    // Unmount: cleanup ก่อนหายไป
+    clearInterval(timer)
+  }
+}, []) // [] = mount และ unmount เท่านั้น
+```
+
+---
+
+## R3. ทำไม React ต้องการ key prop ใน list?
+
+React ใช้ `key` เพื่อ **ระบุ identity** ของแต่ละ element ใน list — ช่วยให้ React รู้ว่า element ไหน เพิ่ม / เปลี่ยน / ลบ โดยไม่ต้อง re-render ทั้งหมด
+
+```jsx
+// ❌ ไม่มี key → React render ใหม่ทั้ง list ทุกครั้ง
+posts.map(post => <PostCard post={post} />)
+
+// ✅ มี key → React update เฉพาะที่เปลี่ยน
+posts.map(post => <PostCard key={post.id} post={post} />)
+
+// ❌ ห้ามใช้ index ถ้า list มีการ sort/delete
+posts.map((post, i) => <PostCard key={i} post={post} />)
+// เพราะ index เปลี่ยนเมื่อลบ item → React งง → bug
+```
+
+---
+
+## R4. Lifting State Up คืออะไร?
+
+ดูคำตอบที่ [หัวข้อ 7 ด้านบน](#7-lifting-state-up)
+
+เพิ่มเติม — **ทำไม state ต้องอยู่ใน PostsPage ไม่ใช่ PostCard:**
+
+```
+PostCard รู้จักแค่โพสต์ตัวเองใบเดียว
+PostsPage รู้จักโพสต์ทั้งหมด, search query, editing state
+
+ถ้า state อยู่ใน PostCard:
+→ PostCard A ลบโพสต์ → PostCard B ไม่รู้ → list ไม่อัปเดต
+
+ถ้า state อยู่ใน PostsPage:
+→ ลบโพสต์ → setPosts → ทุก PostCard render ใหม่จาก filteredPosts ✅
+```
+
+---
+
+## R5. Controlled vs Uncontrolled Component
+
+| | Controlled | Uncontrolled |
+|---|---|---|
+| ข้อมูล form อยู่ที่ | React state | DOM โดยตรง |
+| อ่านค่าด้วย | state variable | `ref.current.value` |
+| ใช้ใน Phase นี้ | ✅ PostForm | ❌ |
+
+```jsx
+// ✅ Controlled — React เป็นเจ้าของข้อมูล
+const [title, setTitle] = useState('')
+<input value={title} onChange={e => setTitle(e.target.value)} />
+
+// Uncontrolled — DOM เป็นเจ้าของข้อมูล
+const inputRef = useRef()
+<input ref={inputRef} />
+// อ่านค่า: inputRef.current.value
+```
+
+**แนะนำ:** ใช้ Controlled เสมอใน React — ควบคุมได้ง่ายกว่า validate ง่ายกว่า
+
+---
+
+---
+
+# Interview Questions — JavaScript
+
+## J1. async/await กับ .then() ต่างกันยังไง?
+
+ทั้งคู่จัดการ Promise เหมือนกัน ต่างกันแค่รูปแบบการเขียน
+
+```jsx
+// .then() — chain
+fetch('/posts')
+  .then(res => res.json())
+  .then(data => setPosts(data))
+  .catch(err => setError(err.message))
+
+// async/await — อ่านง่ายกว่า เหมือนโค้ด synchronous
+const fetchData = async () => {
+  try {
+    const res = await fetch('/posts')
+    const data = await res.json()
+    setPosts(data)
+  } catch (err) {
+    setError(err.message)
+  }
+}
+```
+
+**เลือกใช้:** `async/await` อ่านง่ายกว่าและ error handling ชัดเจนกว่า — แนะนำสำหรับ React
+
+---
+
+## J2. Spread Operator ... ทำงานยังไง?
+
+"คัดลอกทุกอย่างออกมา" — ใช้ได้ทั้ง array และ object
+
+```jsx
+// Object spread
+const post = { id: 1, title: 'Hello', body: 'World' }
+const updated = { ...post, title: 'Updated' }
+// → { id: 1, title: 'Updated', body: 'World' }
+// property ทีหลังทับ property เดิม
+
+// Array spread
+const posts = [1, 2, 3]
+const newPosts = [newPost, ...posts]
+// → [newPost, 1, 2, 3]
+
+// ใช้ใน PostForm
+onSubmit({ ...editingPost, title, body })
+// → คัดลอกทุก field จาก editingPost แล้วทับ title และ body ด้วยค่าใหม่
+```
+
+---
+
+## J3. ทำไม State Management ใน React ต้องการ Immutability?
+
+React เปรียบเทียบ state เดิมกับใหม่โดย **reference** — ถ้าแก้ object/array ตรงๆ reference ไม่เปลี่ยน → React คิดว่าไม่มีอะไรเปลี่ยน → ไม่ re-render
+
+```jsx
+// ❌ mutate ตรงๆ → React ไม่รู้ → ไม่ re-render
+posts.push(newPost)
+setPosts(posts) // reference เดิม → React ไม่ทำอะไร
+
+// ✅ สร้าง array ใหม่ → reference ใหม่ → React รู้ว่าเปลี่ยน → re-render
+setPosts([newPost, ...posts])    // create
+setPosts(prev => prev.filter(p => p.id !== id))   // delete
+setPosts(prev => prev.map(p => p.id === id ? updated : p)) // update
+```
+
+---
+
+## J4. filter() map() find() ต่างกันยังไง?
+
+| method | คืนค่า | ใช้เมื่อ |
+|--------|--------|---------|
+| `.filter()` | array ใหม่ (เฉพาะที่ผ่าน condition) | กรองข้อมูล |
+| `.map()` | array ใหม่ (ขนาดเท่าเดิม) | แปลงข้อมูลทุกตัว |
+| `.find()` | element เดียว หรือ undefined | หาตัวแรกที่ตรงเงื่อนไข |
+
+```jsx
+const posts = [
+  { id: 1, title: 'React' },
+  { id: 2, title: 'Vue' },
+  { id: 3, title: 'React Native' },
+]
+
+// filter → เอาเฉพาะที่มีคำว่า "React"
+posts.filter(p => p.title.includes('React'))
+// → [{ id: 1 }, { id: 3 }]  ← array 2 ตัว
+
+// map → แปลงทุกตัว
+posts.map(p => p.title)
+// → ['React', 'Vue', 'React Native']  ← array 3 ตัว
+
+// find → หาตัวแรกที่ id = 2
+posts.find(p => p.id === 2)
+// → { id: 2, title: 'Vue' }  ← object เดียว (ไม่ใช่ array)
+```
+
+---
+
+## J5. null กับ undefined ต่างกันยังไง?
+
+| | null | undefined |
+|---|---|---|
+| ความหมาย | "ตั้งใจให้ว่าง" | "ยังไม่มีค่า / ไม่ได้กำหนด" |
+| กำหนดโดย | นักพัฒนา | JavaScript เอง |
+| typeof | `"object"` (quirk ของ JS) | `"undefined"` |
+
+```jsx
+// ในโปรเจคนี้ใช้ null เพราะ "ตั้งใจ" ให้ไม่มีค่า
+const [error, setError] = useState(null)       // ยังไม่มี error
+const [editingPost, setEditingPost] = useState(null) // ยังไม่ได้เลือก
+
+// null ชัดเจนกว่า undefined ว่า "เราตั้งใจให้ว่าง"
+// undefined = "ลืมกำหนดค่า" หรือ "ไม่มีอยู่จริง"
+
+// เช็ค
+if (editingPost !== null) { ... }  // edit mode
+if (!editingPost) { ... }          // create mode (null และ undefined ผ่านทั้งคู่)
+```
